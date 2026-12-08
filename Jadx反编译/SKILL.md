@@ -19,10 +19,12 @@ Jadx is a dex to Java decompiler that produces clean, readable Java source code 
 
 ## Prerequisites
 
-- **jadx** (and optionally **jadx-gui**) must be installed
-- Java Runtime Environment (JRE) required
+- **jadx** (and optionally **jadx-gui**) must be installed — current line 1.5.x (1.5.7, 2026-11; 1.5.6/1.5.7 contain security fixes for the bundled JDK, so prefer the latest)
+- Java Runtime Environment (JRE/JDK 17+) required
 - Sufficient disk space (decompiled output is typically 3-10x APK size)
 - Write permissions in output directory
+
+AI-assisted navigation: JADX-AI-MCP (zinja-coder, active) exposes jadx-gui to MCP clients so the agent can search classes, open files and read decompiled code directly.
 
 ## GUI vs CLI
 

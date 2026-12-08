@@ -52,11 +52,14 @@ const v0, 0x3e8        # 大数值 (1000)
 ```
 apktool d app.apk -o app_src        # 反编译
 # 改 app_src/smali*/.../Xxx.smali
-apktool b app_src -o app_new.apk    # 回编译
-# 必须重签名（否则装不上）
-apksigner sign --ks my.keystore app_new.apk
-# 或用 uber-apk-signer 自动签
+apktool b app_src -o app_new.apk    # 回编译（资源报错可加 --use-aapt2）
+# 必须先对齐再签名（否则装不上）；用 apksigner，不要再用 jarsigner 签 APK
+zipalign -p -f 4 app_new.apk app_aligned.apk
+apksigner sign --ks my.keystore --ks-key-alias <alias> --out app_signed.apk app_aligned.apk
+apksigner verify --verbose app_signed.apk
+# 或用 uber-apk-signer 一键对齐+签名（v2/v3，2023 后停更但仍可用）
 ```
+签名方案、密钥库与 AAB 的细节见 `Android发布签名` 技能；重签后 App 若有签名校验，配合 `签名绕过`。
 
 ## 四、MT 管理器改法（手机上，最方便）
 1. MT 打开 APK → dex 编辑器（自带 jadx 反编译看 Java）
@@ -68,6 +71,8 @@ apksigner sign --ks my.keystore app_new.apk
 - **smali 语法错**：寄存器数不够 → 改 `.locals`/`.registers` 数量
 - **方法太大**：单方法超 64K 指令 → 拆分或换 hook 方案
 - **multidex**：改的类在 classes2.dex/classes3.dex 里，别改错 dex
+- **资源解码报错**：apktool 对新版本 framework/资源可能解码失败 → `apktool d -r`（只取 smali）并用 jadx/APKEditor 看资源，回编时 `apktool b --use-aapt2`
+- **16KB 页对齐**：target API 35+ 的 App 在 16KB 设备上安装需要 `zipalign -P 16`（见 `Android发布签名`）
 
 ## 六、寄存器注意
 改 smali 加代码要注意寄存器够不够用，`.locals N` 声明了 N 个局部寄存器。多用寄存器就把 N 调大。参数寄存器是 p0(this)、p1、p2...

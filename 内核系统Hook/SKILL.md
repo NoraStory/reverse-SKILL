@@ -24,15 +24,15 @@ description: 内核级 / 系统服务级 Hook 方法论（供安全研究/自有
 - 注意：改系统服务影响全局，务必精确匹配调用方（只对目标 App 生效），否则可能引起系统不稳定。
 
 ## 三、syscall / 内核层拦截
-- **场景**：App 用内联汇编直接发 `svc` 系统调用（绕过 libc，Frida hook libc 就失效，见 svc-instruction-trace 技能）。
-- **KernelSU / APatch**：提供内核态能力，可用 kprobe/kretprobe 挂钩 syscall 入口，或用其提供的 `susfs` 之类方案隐藏 root 痕迹。
+- **场景**：App 用内联汇编直接发 `svc` 系统调用（绕过 libc，Frida hook libc 就失效，见 `SVC指令追踪` 技能）。
+- **KernelSU / APatch**：提供内核态能力，可用 kprobe/kretprobe 挂钩 syscall 入口，或用 `susfs` 之类方案隐藏 root 痕迹（截至 2026-12：KernelSU v3.3.1、KernelSU-Next v3.4.2 已集成 susfs LKM、APatch 11289 含 KPM 内核模块机制）。
 - **思路**：
   1. 确定 App 检测走哪个 syscall（openat 读 `/proc/self/maps`、`/proc/net/tcp` 查 frida 端口等）
   2. 内核模块里 hook 对应 syscall，对目标进程返回伪造结果
-  3. 或用现成的隐藏框架（Shamiko/susfs/Zygisk 模块）先试，能解决就不用自己写内核模块
+  3. 或用现成的隐藏框架（Shamiko、Zygisk Assistant、susfs）先试，能解决就不用自己写内核模块
 
 ## 四、实操建议
-- 优先用**现成隐藏方案**（Shamiko + LSPosed 排除列表、Zygisk-based hide），能过大多数检测，成本最低。
+- 优先用**现成隐藏方案**（Shamiko + Zygisk Assistant + susfs / Magisk DenyList），能过大多数检测，成本最低；方案选型见 `Root方案与隐藏` 技能。
 - 现成的过不了再考虑自写内核模块（需要 KernelSU/APatch 环境 + 内核开发能力）。
 - 每加一层 hook 都要验证：目标 App 是否还检测得到、系统是否稳定。
 

@@ -1,11 +1,13 @@
 ---
 name: Xposed模块构建
-description: 指挥 AI 生成完整的 Xposed/LSPosed 模块工程（供安全研究/自有应用的 hook 与定制）。当用户想"写一个模块 hook 某 App 的某方法""改返回值/参数""做个 LSPosed 插件"时使用。AI 按标准结构逐个创建文件（Manifest、xposed_init、hook 源码），产出可直接导入 IDA/AIDE/Android Studio 编译打包的完整工程。
+description: 指挥 AI 生成完整的 Xposed/LSPosed/Vector 模块工程（供安全研究/自有应用的 hook 与定制，2026-12 更新）。当用户想"写一个模块 hook 某 App 的某方法""改返回值/参数""做个 LSPosed 插件"时使用。AI 按标准结构逐个创建文件（Manifest、xposed_init、hook 源码），产出可直接导入 Android Studio 编译打包的完整工程。
 ---
 
-# Xposed / LSPosed 模块生成
+# Xposed / LSPosed / Vector 模块生成
 
-用户想让你**写好一个完整的 Xposed 模块工程**，他自己最后用 IDA/AIDE/Android Studio 打包成 APK。你的任务：按下面的标准结构，用文件工具（create_file / write_file）在工作区**逐个文件创建**，产出一个能直接编译的模块。
+用户想让你**写好一个完整的 Xposed 模块工程**，他自己最后用 Android Studio 打包成 APK。你的任务：按下面的标准结构，用文件工具在工作区**逐个文件创建**，产出一个能编译的模块。
+
+> 框架现状（2026-12）：原版 LSPosed 停滞在 v1.9.2（2023-10）；社区分支 **Vector**（原 JingMatrix/LSPosed）v2.2 支持 Android 8.1–17 Beta。经典 `IXposedHookLoadPackage` API 在两者上都兼容，是通用性最好的写法；Vector 的新 libxposed API 仅在 Vector 上可用，非必要不用。KernelSU / APatch 用户需先装 Zygisk Next 等 Zygisk 实现才能跑 Xposed 模块（见 `Root方案与隐藏` 技能）。
 
 ## 一、先问清楚（信息不全就先确认）
 1. 目标 App 包名（如 `com.tencent.mm`）
@@ -127,14 +129,16 @@ XposedBridge.log("参数: ${param.args.joinToString()}")
 
 ## 五、依赖说明（写进 README，供编译时配置）
 - 编译依赖 Xposed API：`compileOnly "de.robv.android.xposed:api:82"`（仅编译期，不打进包）
-- LSPosed 兼容 Xposed API，同样适用
-- 新版可选用 LSPosed 的 modernxp / rikka 生态，但经典 `IXposedHookLoadPackage` 通用性最好
+- LSPosed / Vector 兼容 Xposed API，同样适用
+- 新版可选用 Vector 的新 libxposed API（模块清单与入口写法不同，且只有 Vector 支持）；需要最大兼容性时坚持经典 `IXposedHookLoadPackage`
+- 混淆：保留入口类与 `xposed_init` 引用的类名（`-keep class com.chiyuan.mymodule.HookEntry`）
 
 ## 六、工作流
 1. 确认目标包名 / 类 / 方法 / 效果
 2. 逐个 create_file：AndroidManifest.xml → assets/xposed_init → HookEntry.kt → README.md
-3. 告诉用户："工程已生成在 <目录>，用 IDA/AIDE/Android Studio 打开，配置 Xposed API 依赖后编译打包即可"
-4. 提醒：需目标机装 LSPosed/Xposed 框架并在模块列表勾选、勾选目标 App 作用域、重启生效
+3. 告诉用户："工程已生成在 <目录>，用 Android Studio 打开，配置 Xposed API 依赖后编译打包即可"
+4. 提醒：需目标机装 LSPosed/Vector 框架（KernelSU/APatch 用户先装 Zygisk 实现）并在模块列表勾选、勾选目标 App 作用域、强制停止目标 App 后生效
+5. hook `android`（系统框架）时在作用域勾选“系统框架”，改动会影响全局，务必按包名过滤调用方
 
 ## 边界
 用于对自有或已授权应用的 hook、定制、调试与安全研究、学习。不协助破解他人付费功能牟利或未授权侵权。

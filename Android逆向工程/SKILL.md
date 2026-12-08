@@ -19,9 +19,11 @@ Do not jump straight into Frida, packet capture, or SO analysis. Start with JADX
 
 Use dynamic analysis only to confirm or bridge gaps that static analysis cannot resolve.
 
-## When to Suggest IDA MCP
+## When to Suggest IDA MCP (or Ghidra MCP)
 
 IDA MCP provides static binary analysis (disassembly, decompilation, cross-references) for `.so` files. Do NOT suggest it blindly — check these conditions first:
+
+**No IDA license?** Use Ghidra + GhidraMCP instead (see the `Ghidra逆向` skill); Rust/Go samples should first go through the `Rust逆向` / `Go逆向` skills to restore symbols.
 
 **Suggest IDA MCP when the user asks to:**
 - Find function offsets or exports in a specific SO
@@ -281,6 +283,8 @@ See:
 
 - `skills/android-reverse-engineering/references/dynamic-analysis.md`
 - `skills/android-reverse-engineering/references/native-analysis.md`
+- `references/platform-changes-2025.md` — Android 15/16/17 平台变化（16KB 页、高级保护模式、开发者验证、ART/DEX、工具链版本）
+- Frida 17 API 变化见 `Frida逆向` 技能；root/隐藏环境见 `Root方案与隐藏`
 
 ### Phase 7: Native and Signature Analysis
 
@@ -290,7 +294,7 @@ If signing or crypto is delegated to JNI or `.so` code:
 2. Find matching `System.loadLibrary` calls and identify the target SO
 3. Determine whether the SO uses static JNI exports or dynamic registration
 4. Prefer confirming function inputs and outputs with runtime hooks before attempting deeper reversing
-5. Use unidbg or further RE only when the user specifically needs offline reproduction or deeper algorithm recovery
+5. Use unidbg (see the `unidbg模拟执行` skill) or further RE only when the user specifically needs offline reproduction or deeper algorithm recovery
 
 Focus on answering these questions:
 
@@ -364,3 +368,4 @@ At the end of the workflow, deliver:
 - `skills/android-reverse-engineering/references/call-flow-analysis.md` — Techniques for tracing call flows in decompiled code
 - `skills/android-reverse-engineering/references/dynamic-analysis.md` — Frida, runtime request interception, SSL pinning triage, and packet capture workflow
 - `skills/android-reverse-engineering/references/native-analysis.md` — JNI/SO inspection, native sign analysis, and when to escalate to unidbg
+- `references/platform-changes-2025.md` — Android 15/16/17 platform changes relevant to reverse engineering (16KB pages, protections, ART/DEX, tool versions)

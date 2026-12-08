@@ -36,10 +36,17 @@ description: 混合应用(H5/WebView/Cordova/uni-app/React Native)逆向专项�
 - hook `addJavascriptInterface` 看暴露了哪些原生方法给 JS
 - hook `evaluateJavascript` / `loadUrl` 看原生往 JS 注入什么
 
-## 五、React Native 专项
-- `index.android.bundle` 是打包的 JS（可能是 Hermes 字节码）
-- 纯 JS bundle：格式化后直接读
-- **Hermes 字节码**（文件头 `\x89HBC`）：用 `hermes-dec` / `hbctool` 反编译
+## 五、React Native / Hermes 专项
+- `assets/index.android.bundle` 是打包的 JS（可能是 Hermes 字节码）
+- 纯 JS bundle：用 js-beautify / prettier 格式化后直接读
+- **Hermes 字节码**：`file assets/index.android.bundle` 显示 `Hermes JavaScript bytecode, version N` 即为 HBC（文件头 `\x89HBC`）
+  - **hermes-dec**（P1sec，活跃）：`hbc-file-parser` → `hbc-disassembler` → `hbc-decompiler`，输出反汇编/伪代码
+  - **hermes-decomp**（SymbioticSec，支持 HBC 40–99）：`hermes-decomp decompile app.hbc -o out.js` 可反编译为可读 JS
+  - hbctool 已停更（最后推送 2023-12，仅支持 HBC 59–85），新版 RN 基本不可用
+  - HBC 版本与 RN 版本大致对应（社区整理，以实际 `file` 输出为准）：HBC 96 ≈ RN 0.73–0.83，98 ≈ 0.84–0.87，99 ≈ 0.88
+  - RN 0.76 起新架构（JSI / TurboModules / Fabric）默认开启；native 边界在 `libjsi.so` / `libhermes.so` 与 TurboModule 注册表
+  - Hermes v97 起字符串为 UTF-16，数组/对象字面量会被编译进字节码缓冲（SLP），密钥与配置常藏在这里；修改字节码后必须重算 checksum
+- 不解包也能分析：Frida 在运行时 hook JS 引擎或 `NativeModules` 调用边界，观察 JS ↔ native 传参
 
 ## 六、抓包
 - WebView 走系统代理 → 普通设代理 + 证书就能抓（比 Flutter 简单）

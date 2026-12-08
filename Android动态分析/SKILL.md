@@ -56,10 +56,12 @@ adb shell getprop ro.product.cpu.abi
 
 # Download matching Frida server from GitHub releases
 # https://github.com/frida/frida/releases
-# Push to device
-adb push frida-server-16.x.x-android-arm64 /data/local/tmp/frida-server
+# Frida 17 notes (2025-05+): host frida-tools and on-device frida-server must share the
+# same major version; Android 16 needs frida-server >= 17.1.4. Old APIs such as
+# Module.findExportByName()/Memory.readU32() were removed (see the Frida逆向 skill).
+adb push frida-server-17.x.x-android-arm64 /data/local/tmp/frida-server
 adb shell chmod 755 /data/local/tmp/frida-server
-adb shell /data/local/tmp/frida-server &
+adb shell su -c /data/local/tmp/frida-server &
 
 # Verify Frida connection
 frida-ps -U
@@ -130,8 +132,8 @@ Java.perform(function() {
 ```
 
 ```bash
-# Execute custom Frida script
-frida -U -f com.target.app -l hook_crypto.js --no-pause
+# Execute custom Frida script (the modern CLI resumes automatically; --no-pause is gone)
+frida -U -f com.target.app -l hook_crypto.js
 ```
 
 ### Step 5: Bypass Root Detection
@@ -160,10 +162,12 @@ Java.perform(function() {
         return originalExists.call(this);
     };
 
-    // Bypass SafetyNet/Play Integrity
+    // Play Integrity replaced SafetyNet (SafetyNet was fully removed in Jan 2025).
+    // Client-side verdict reading can be hooked, but server-side token validation cannot
+    // be faked locally — see the PlayIntegrity绕过 skill.
     try {
-        var SafetyNet = Java.use("com.google.android.gms.safetynet.SafetyNetApi");
-        console.log("[SafetyNet] Class found - may need additional bypass");
+        var Integrity = Java.use("com.google.android.play.core.integrity.IntegrityTokenResponse");
+        console.log("[Integrity] Class found - device integrity checks present");
     } catch(e) {}
 });
 ```
@@ -232,14 +236,16 @@ memory search "api_key" --string
 ## Tools & Systems
 
 - **Frida**: Dynamic instrumentation toolkit for injecting JavaScript into native Android processes
-- **Objection**: Higher-level Frida wrapper with pre-built Android and iOS security testing commands
+- **Objection**: Higher-level Frida wrapper with pre-built Android and iOS security testing commands (use ≥ 1.12.5, which is adapted to Frida 17)
+- **Objection / frida-trace**: `objection -g com.target.app explore`（`-g/--gadget` 指定目标进程名或 Gadget 名，frida-server 与 Gadget 两种部署方式都可用；文中 `--gadget com.target.app` 写法等价）
 - **frida-trace**: Automated method tracing utility for quick reconnaissance of app behavior
 - **Drozer**: Android security assessment framework for testing IPC and exported components
 - **Android Studio Profiler**: Runtime monitoring for CPU, memory, and network activity
 
 ## Common Pitfalls
 
-- **Frida version mismatch**: The Frida server on the device must match the frida-tools version on the host. Version mismatches cause connection failures.
+- **Frida version mismatch**: The Frida server on the device must match the frida-tools version on the host (same major version). Version mismatches cause connection failures.
+- **Frida 17 breaking changes**: `Module.findExportByName`, `Module.findBaseAddress`, `Memory.readU32`, old `onMatch/onComplete` enumeration callbacks were removed — use `Process.getModuleByName().getExportByName()`, `.base`, `ptr().readU32()`, `Memory.scanSync()`; scripts loaded through Gadget/`frida-compile` must `import Java from 'frida-java-bridge'`.
 - **Anti-Frida detection**: Some apps detect Frida by checking for the Frida server process, scanning memory for Frida signatures, or monitoring `/proc/self/maps`. Use Frida Gadget injection or custom server builds.
 - **Obfuscated class names**: When ProGuard/R8 is applied, class and method names are shortened (e.g., `a.b.c.d()`). Use `android hooking search classes` to discover actual runtime names.
 - **Multi-DEX apps**: Large apps split across multiple DEX files may not have all classes loaded at startup. Hook class loaders or use `Java.enumerateLoadedClasses()` after app is fully initialized.

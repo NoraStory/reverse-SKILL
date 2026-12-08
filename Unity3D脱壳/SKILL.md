@@ -24,21 +24,23 @@ Unity IL2CPP compiles C# to native code. The original class/method names are str
 
 ## Tool Selection
 
-### Il2CppDumper (recommended for metadata v39+)
+### Il2CppDumper (recommended when you need `script.json` with addresses)
 
-Use the **v39 fork** for Unity 6+ builds:
+- Repo (original, Perfare): `https://github.com/Perfare/Il2CppDumper` — **stopped at v6.7.46 (2024-07)**, README covers Unity 5.3–2022.2; metadata v31 works partially, v39 fails with `not a supported version[39]`
+- **v39 fork** for Unity 6+ builds (metadata v35/v38/v39):
+  - Repo: `https://github.com/roytu/Il2CppDumper` (branch: `v39`)
+  - Outputs `script.json` with function addresses — ready for IDA/Ghidra import
+- Il2CppInspector: officially suspended — not recommended anymore
 
-- Repo: `https://github.com/roytu/Il2CppDumper` (branch: `v39`)
-- Supports metadata v24–v39
-- Outputs `script.json` with function addresses — ready for IDA/Ghidra import
+### Cpp2IL (actively maintained; best for metadata 35/38/39 and Unity 6000.x)
 
-The original Il2CppDumper (`https://github.com/Perfare/Il2CppDumper`) only supports up to v29.
+- Repo: `https://github.com/SamboyCoding/Cpp2IL` (2022.1.0-pre-release.21, 2026-02)
+- Supports metadata 35/38/39 plus experimental 104–106 (up to 6000.5.0 alpha); also handles the Unity 6000 per-module `codeGenModules[]` code registration layout
+- Dummy DLLs lack `[Address]` attributes — use it for C# reconstruction (ILSpy), and the Il2CppDumper v39 fork when you need the IDA address table
 
-### Cpp2IL (alternative)
+### Zygisk-Il2CppDumper (runtime dump when metadata/so is encrypted)
 
-- Repo: `https://github.com/SamboyCoding/Cpp2IL`
-- Supports metadata v39, but dummy DLLs lack `[Address]` attributes
-- Useful for C# source reconstruction, not ideal for IDA import
+- Repo: `https://github.com/Perfare/Zygisk-Il2CppDumper` — dumps at process start into `/data/data/<pkg>/files/dump.cs`; bypasses metadata encryption but does not produce `script.json`
 
 ---
 
@@ -80,9 +82,10 @@ xxd -l 8 "$METADATA"
 
 | Version | Unity | Tool |
 |---------|-------|------|
-| ≤ 29 | Unity 2021 and earlier | Original Il2CppDumper |
-| 31 | Unity 2022 | Original Il2CppDumper (partial) |
-| 39 | Unity 6 (6000.x) | **roytu/Il2CppDumper v39 fork** |
+| ≤ 29 | Unity 2021 and earlier | Original Il2CppDumper or Cpp2IL |
+| 31 | Unity 2022 | Il2CppDumper (partial) or Cpp2IL |
+| 35 / 38 | Unity 6 早期版本（6000.x） | Cpp2IL |
+| 39 | Unity 6 (6000.4+) | **roytu/Il2CppDumper v39 fork** or Cpp2IL |
 
 ### Step 3: Build & Run Il2CppDumper (v39 fork)
 
@@ -157,7 +160,9 @@ public void MethodName() { }
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `not a supported version[39]` | Using original Il2CppDumper | Switch to roytu/Il2CppDumper v39 fork |
+| `not a supported version[39]` | Using original Il2CppDumper | Switch to roytu/Il2CppDumper v39 fork or Cpp2IL |
+| `not a supported version[35/38]` | Metadata version not covered by Il2CppDumper | Use Cpp2IL |
+| Wrong/empty function names on Unity 6000.x | Unity 6000 changed CodeRegistration to per-module `codeGenModules[]` | Use a current Cpp2IL release; old tools miss the per-module method tables |
 | Exit code 137 (SIGKILL) | macOS unsigned binary | `codesign -s - <binary>` |
 | `Cannot read keys` (exit 134) | Non-interactive console | Ignore — dump completed successfully |
 | `DOTNET_ROLL_FORWARD` error | .NET version mismatch | Set `DOTNET_ROLL_FORWARD=LatestMajor` |

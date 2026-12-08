@@ -70,9 +70,10 @@ Java.perform(function() {
 });
 ```
 
-### 2. hook so 导出函数
+### 2. hook so 导出函数（Frida 17 写法）
 ```javascript
-Interceptor.attach(Module.findExportByName("libtarget.so", "check_license"), {
+var mod = Process.getModuleByName("libtarget.so");   // Module.findExportByName/findBaseAddress 已在 Frida 17 移除
+Interceptor.attach(mod.getExportByName("check_license"), {
     onLeave: function(retval) {
         retval.replace(1);  // 改返回值
     }
@@ -93,7 +94,7 @@ Target.someMethod.implementation = function(arg) {
 
 分析 App 网络请求时，证书绑定会导致抓包失败。
 
-- **frida 通杀脚本**：hook `okhttp3.CertificatePinner.check`、`javax.net.ssl.X509TrustManager` 让校验直接通过。
+- **frida 通杀脚本**：优先用 `httptoolkit/frida-interception-and-unpinning`（活跃，含 OkHttp/Conscrypt/Flutter/native TLS），或 hook `okhttp3.CertificatePinner.check`（OkHttp 5.x 需覆盖 `check$okhttp`）、`javax.net.ssl.X509TrustManager` 让校验直接通过；详见 `安卓渗透测试` 技能。
 - **smali 改法**：找到 `CertificatePinner` 的 `check` 方法，改成直接 return。
 - 系统层：配置 network_security_config 信任用户证书（需改 APK + 重打包）。
 

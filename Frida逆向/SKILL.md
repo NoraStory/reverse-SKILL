@@ -1,11 +1,45 @@
 ---
-name: Frida脚本生成
-description: Generate Frida hook scripts using modern Frida API. Activate when the user wants to write Frida scripts, hook functions at runtime, trace calls or arguments or return values, intercept native or ObjC or Java methods, dump memory or exports, or handle native module load timing for Android and other targets.
+name: Frida逆向
+description: 用现代 Frida API（含 Frida 17 破坏性变更）生成/调试 Frida hook 脚本。当用户要写 Frida 脚本、在运行时 hook 函数、追踪参数/返回值、拦截 native/ObjC/Java 方法、dump 内存或导出表、处理 so 加载时机，或遇到 Frida 17 下 Java/ObjC is not defined、Module.findExportByName is not a function 等报错时使用。触发词：frida、hook 脚本、Java.perform、Interceptor、frida-compile、frida-java-bridge、Gadget、Frida 17。
 ---
 
 # rev-frida - Frida Script Generator
 
 Generate Frida instrumentation scripts for dynamic analysis, hooking, and runtime inspection.
+
+## Frida 17 必读（2025-05-17 起的破坏性变更）
+
+Frida 17.x（截至 2026-12 最新 17.31.x，frida-tools 14.13.x）相对 16.x 有两类破坏性变更，旧脚本直接跑会报错：
+
+1. **Java / ObjC / Swift bridge 不再内置于 GumJS**
+   - `frida` REPL 和 `frida-trace` 仍内置三桥，所以 `frida -U -f pkg -l hook.js` 里直接用 `Java`/`ObjC` 没问题。
+   - **Gadget、Python `create_script`、frida-compile 打包的 agent** 必须显式引入并用 frida-compile 打包，否则 `Java is not defined` / `ObjC is not defined`：
+     ```bash
+     npm i frida-java-bridge frida-objc-bridge   # 装在脚本项目内
+     ```
+     ```javascript
+     import Java from 'frida-java-bridge';
+     import ObjC from 'frida-objc-bridge';
+     ```
+     ```bash
+     frida-compile script.ts -o _agent.js -S -c
+     ```
+   - `Java.perform`、`Java.use`、`Interceptor.attach` 等用法本身没变。
+2. **静态 `Module.*` 查询 API 与旧式 `Memory.read*/write*`、旧式 `onMatch/onComplete` 枚举被移除**
+   | Frida 16 及以前（已移除） | Frida 17 写法 |
+   |---|---|
+   | `Module.findExportByName('libx.so', 'fn')` | `Process.getModuleByName('libx.so').getExportByName('fn')`（找不到抛异常，用 `findExportByName` 实例方法可返回 null） |
+   | `Module.findExportByName(null, 'open')` / `Module.getExportByName(null, 'open')` | `Module.findGlobalExportByName('open')` / `Module.getGlobalExportByName('open')` |
+   | `Module.findBaseAddress('libx.so')` / `Module.getBaseAddress(...)` | `Process.findModuleByName('libx.so').base` / `Process.getModuleByName('libx.so').base` |
+   | `Module.enumerateExports('libx.so')` | `Process.getModuleByName('libx.so').enumerateExports()` |
+   | `Memory.readU32(addr)` / `Memory.writeU32(addr, v)` | `ptr(addr).readU32()` / `ptr(addr).writeU32(v)` |
+   | `Memory.scan(range, pattern, { onMatch, onComplete })` | `Memory.scanSync(base, size, pattern)` 返回 `[{address, size}]`，或新的 Promise / async-iterator 形式 |
+
+   其它注意：
+   - 17.30 起 ELF 导出查找只认**模块自身定义**的符号，不再沿依赖链命中；查 libc 这类全局符号用 `Module.getGlobalExportByName`。
+   - 17.27 起非 Root Android 可通过注入 Gadget attach 到已运行 App；17.31 Stalker 新增 per-follow `exclude`。
+   - Android 16 需要 frida-server ≥ 17.1.4；host 的 frida-tools 与设备端 frida-server 主版本必须一致。
+   - Gadget 配置文件在 Android 下命名为 `libgadget.config.so`（`on_load: wait|resume`，`runtime: qjs|v8`），Script 交互同样需要 frida-compile。
 
 ## Overview
 
@@ -50,7 +84,9 @@ Process.enumerateModules();
 mod.enumerateExports();
 mod.enumerateImports();
 
-const addr = Module.getExportByName(null, "open");
+// Frida 17：全局符号（如 libc 的 open）用 Module.getGlobalExportByName
+const addr = Module.getGlobalExportByName("open");
+const maybeOpen = Module.findGlobalExportByName("open"); // 不存在时返回 null
 ```
 
 ### Interceptor
@@ -76,7 +112,7 @@ Interceptor.replace(ptr, new NativeCallback(function (a0, a1) {
 
 ```javascript
 const open = new NativeFunction(
-    Module.getExportByName(null, "open"),
+    Module.getGlobalExportByName("open"),
     "int",
     ["pointer", "int"]
 );
@@ -104,15 +140,16 @@ ptr(addr).writeU32(0x41414141);
 const buf = Memory.alloc(256);
 const str = Memory.allocUtf8String("hello");
 
-Memory.scan(mod.base, mod.size, "48 89 5C 24 ?? 48 89 6C", {
-    onMatch(address, size) {
-        console.log("found at:", address);
-    },
-    onComplete() {}
+// Frida 17：旧式 onMatch/onComplete 回调已移除，用 scanSync（返回 [{address, size}]）
+const matches = Memory.scanSync(mod.base, mod.size, "48 89 5C 24 ?? 48 89 6C");
+matches.forEach(function (m) {
+    console.log("found at:", m.address, "size:", m.size);
 });
 ```
 
 ### ObjC
+
+Frida 17：REPL/frida-trace 里 `ObjC` 是全局的；Gadget / frida-compile agent 需先 `import ObjC from 'frida-objc-bridge'`（Swift 同理用 `frida-swift-bridge`）。
 
 ```javascript
 if (ObjC.available) {
@@ -129,6 +166,8 @@ if (ObjC.available) {
 ```
 
 ### Java
+
+Frida 17：REPL/frida-trace 里 `Java` 是全局的；Gadget / frida-compile agent 需先 `import Java from 'frida-java-bridge'` 并用 frida-compile 打包。
 
 ```javascript
 if (Java.available) {
@@ -152,6 +191,8 @@ When generating Frida scripts:
 4. Print pointers and buffers in readable form.
 5. Wrap risky hooks in `try/catch`.
 6. Use `hexdump()` for binary inspection.
+7. Frida 17：不要再用 `Module.findExportByName` / `Module.getExportByName` / `Module.findBaseAddress` / `Memory.readU32` 等已移除 API（见文首对照表）；跨库找符号用 `Module.getGlobalExportByName`。
+8. 脚本要跑在 Gadget 或被 `frida-compile` 打包时，显式 `import Java from 'frida-java-bridge'`（ObjC 同理），不要依赖 REPL 注入的全局 bridge。
 
 ### Handle Native Module Load Timing
 
@@ -287,7 +328,7 @@ Bad advice:
 
 ```javascript
 // do not suggest this without a reason
-Interceptor.attach(Module.findBaseAddress("libtarget.so").add(0x1234), ...);
+Interceptor.attach(Process.getModuleByName("libtarget.so").base.add(0x1234), ...);
 ```
 
 Better advice:

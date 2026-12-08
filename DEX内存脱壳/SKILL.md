@@ -63,6 +63,7 @@ adb shell rm /data/local/tmp/panda-dex-dumper
 
 ## Guidelines
 
+0. **Maintenance status & alternatives (2026-12)** — `panda-dex-dumper` attaches with `ptrace`, so packers that check `TracerPid` may detect it. If nothing is dumped on Android 13–16, switch to the Frida route in the `Android脱壳` skill (hook `libdexfile.so` on Android 10+, or scan memory for the `dex\n03?` magic). Tool maintenance status table is also in that skill.
 1. **Always verify ADB connection first** — run `adb devices` and confirm a device is listed before proceeding.
 2. **Root may be required** — `panda-dex-dumper` uses `ptrace` to attach to the target process. If the device is not rooted, the dump will fail. Suggest `adb root` or running via `su` if needed.
 3. **Wait for app to fully load** — if the user is dumping a packed app, the real DEX is only available after the packer's class loader has decrypted it. Advise the user to navigate past the splash screen before dumping.

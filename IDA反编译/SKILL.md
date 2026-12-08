@@ -1,21 +1,28 @@
 ---
 name: IDA反编译
-description: >
-  使用 IDA Pro MCP 工具逆向工程 libkrkr2.so（Android kirikiroid2）。
-  当用户要求检查 libkrkr2.so 如何实现某功能、将 Web 移植版的 C++ 代码与原始二进制对比、
-  查找函数地址、追踪调用链，或理解 NCB 类注册时使用此 skill。
-  在修复需要理解原始 Android 实现的 bug 时也应主动使用。
-  触发关键词：libkrkr2.so、IDA、反编译、逆向工程、原始实现、
-  Android kirikiroid2 二进制、"原版是怎么做的"、二进制中的 NCB 注册、
-  在 .so 文件中查找函数。
+description: 通过 IDA Pro MCP 让 AI 直接操作 IDA 做反编译/交叉引用/重命名（通用流程 + 安装方式，2026-12：mrexodia/ida-pro-mcp 的 idalib 模式、IDA 9.5 官方 MCP），并附一个完整案例：用 IDA Pro MCP 逆向 libkrkr2.so（Android kirikiroid2）。当用户要求用 IDA MCP 分析某个 so 如何实现功能、查找函数地址、追踪调用链、批量重命名，或理解 NCB 类注册时使用。触发关键词：IDA、IDA MCP、ida-pro-mcp、反编译 so、交叉引用、libkrkr2.so、NCB 注册。
 ---
 
-# IDA Pro MCP — libkrkr2.so 逆向工程
+# IDA Pro MCP 逆向工程
 
-此 skill 提供使用 IDA Pro MCP 工具逆向工程 Android kirikiroid2
-二进制文件（`libkrkr2.so`）的模式。
+## 一、通用：让 AI 接上 IDA
 
-## 可用工具
+| 方案 | 安装/启动 | 说明 |
+|---|---|---|
+| **ida-pro-mcp（mrexodia，社区主流）** | `pip install https://github.com/mrexodia/ida-pro-mcp/archive/refs/heads/main.zip` → `ida-pro-mcp --install`（写 MCP 客户端配置并安装 IDA 插件，之后完全重启 IDA 与客户端）；需 Python ≥3.11、IDA ≥8.3（IDA Free 不支持） | README 已标注 GUI 插件模式不再推荐，优先 **idalib 模式**：`uv run <IDA>/idalib/python/py-activate-idalib.py` 激活后 `uv run idalib-mcp --host 127.0.0.1 --port 8745 target.so`（无需打开 IDA GUI） |
+| **IDA 官方 MCP**（随 IDA 9.5，2026-10） | `uvx ida-hcli mcp install` | Hex-Rays 官方实现 |
+
+使用要点：
+- 工具是延迟加载的，先 `ToolSearch` 再调用；常见工具：`decompile`、`disasm`、`xrefs_to`（参数名 `addrs`，接受数组）、`find`（字符串/立即数，仅 ASCII/UTF-8）、`list_funcs`、`get_bytes`、`py_eval`（跑 IDAPython）、`rename`（支持 `dry_run`）
+- 反编译结果长时让 AI 分函数读取；大批量字符串用 `py_eval` 定向查询而不是全量导出
+- IDA 9.x 内置 Rust / Golang 插件与 FLIRT 2.0（9.5），分析 Rust/Go 样本先开启（见 `Rust逆向`、`Go逆向`）；没有 IDA 许可证时用 Ghidra（`Ghidra逆向`）
+- IDAPython API 索引见 `IDAPro逆向分析` 技能
+
+## 二、案例：libkrkr2.so（Android kirikiroid2）
+
+此案例提供使用 IDA Pro MCP 工具逆向工程 Android kirikiroid2 二进制文件（`libkrkr2.so`）的模式。
+
+### 可用工具
 
 | 工具 | 用途 |
 |------|------|

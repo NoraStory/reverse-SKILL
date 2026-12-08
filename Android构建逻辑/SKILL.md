@@ -59,8 +59,9 @@ Use the Version Catalog for both libraries *and* plugins.
 
 ```toml
 [versions]
-androidGradlePlugin = "8.2.0"
-kotlin = "1.9.20"
+# 以当前 Android Studio / AGP 发布说明为准；Google Play 自 2026-08-31 起新应用与更新要求 target API 36+
+androidGradlePlugin = "8.13.0"
+kotlin = "2.2.20"
 
 [libraries]
 # ...
@@ -92,7 +93,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             }
 
             extensions.configure<ApplicationExtension> {
-                defaultConfig.targetSdk = 34
+                defaultConfig.targetSdk = 36
                 // Configure common options here
             }
         }

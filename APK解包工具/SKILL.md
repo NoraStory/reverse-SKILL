@@ -9,7 +9,7 @@ You are helping the user reverse engineer Android APK files using apktool for se
 
 ## Tool Overview
 
-Apktool is a tool for reverse engineering Android APK files. It can decode resources to nearly original form and rebuild them after modifications. It's essential for:
+Apktool is a tool for reverse engineering Android APK files (current line: 3.0.x, released 2026-07; smali/baksmali underneath is the Google-maintained `google/smali` fork, since the original JesusFreke repo is no longer maintained). It can decode resources to nearly original form and rebuild them after modifications. It's essential for:
 - Extracting readable AndroidManifest.xml
 - Decoding resources (XML layouts, strings, images)
 - Disassembling DEX to smali code
@@ -188,20 +188,22 @@ After modifying resources or smali code:
 apktool b app-unpacked -o app-modified.apk
 ```
 
-**Important**: Rebuilt APKs must be signed before installation:
+**Important**: Rebuilt APKs must be aligned and signed before installation. Use `apksigner` (v2/v3 signatures), not the legacy `jarsigner` flow — Android 7+ verifies the APK Signing Block, and most modern apps reject v1-only packages:
 ```bash
 # Generate keystore (one-time setup)
-keytool -genkey -v -keystore my-release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias my-key-alias
+keytool -genkeypair -v -keystore my-release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias my-key-alias
 
-# Sign APK
-jarsigner -verbose -keystore my-release-key.jks app-modified.apk my-key-alias
+# 1) Align FIRST (zipalign must run before apksigner; -P 16 for 16KB page-size targets)
+zipalign -v -P 16 4 app-modified.apk app-modified-aligned.apk
 
-# Verify signature
-jarsigner -verify app-modified.apk
+# 2) Sign (password is prompted interactively)
+apksigner sign --ks my-release-key.jks --ks-key-alias my-key-alias --out app-modified-signed.apk app-modified-aligned.apk
 
-# Zipalign (optimization)
-zipalign -v 4 app-modified.apk app-modified-aligned.apk
+# 3) Verify signature scheme and certificate
+apksigner verify --verbose --print-certs app-modified-signed.apk
 ```
+
+One-step alternative: `java -jar uber-apk-signer.jar --apks app-modified.apk` (aligns + signs with v2/v3, v1 kept for old devices). Details and AAB signing: see the `Android发布签名` skill.
 
 ### 6. Framework Management
 
@@ -426,9 +428,10 @@ apktool b app-unpacked -o test.apk --use-aapt2
 
 ### Problem: APK won't install after repackaging
 
-**Solution**: Sign the APK:
+**Solution**: Sign the APK with apksigner (see `Android发布签名`):
 ```bash
-jarsigner -verbose -keystore debug.keystore rebuilt.apk androiddebugkey
+zipalign -p -f 4 rebuilt.apk rebuilt-aligned.apk
+apksigner sign --ks debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --out rebuilt-signed.apk rebuilt-aligned.apk
 ```
 
 ## Important Notes

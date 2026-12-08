@@ -5,6 +5,13 @@ description: IDA Pro 逆向分析。通过 IDAPython 脚本获取反汇编、反
 
 # IDA Pro 逆向分析
 
+## 版本与生态（2026-12）
+
+- IDA 当前线为 9.x（9.5，2026-10）：FLIRT 2.0 大幅增加库函数识别；新增 Dalvik / TriCore / Hexagon 反编译器；Rust / Swift / Go / C++ 反编译改进；同日推出**官方 IDA MCP**。9.1 起可自动识别 Rust 版本并生成版本专属 FLIRT；9.2 起完整支持 Golang 栈式 ABI。
+- 让 AI 直接操作 IDA：社区 `ida-pro-mcp`（推荐 idalib 模式，无需 GUI）或官方 MCP，安装与工具名见 `IDA反编译` 技能；LLM 解释/改名也可用 Gepetto（低频维护）。
+- 没有 IDA 许可证 → Ghidra + GhidraMCP（`Ghidra逆向`）。Rust / Go 样本先开对应分析器/插件（`Rust逆向`、`Go逆向`）。
+- C++ 辅助：RTTI 用 PyClassInformer（HexRaysPyTools 已停滞在 2024），结构体重建可用 Symless，二进制 diff 用 Diaphora / BinDiff。
+
 ## 安全规则
 
 **仅支持静态分析** - 禁止调试、执行任何二进制文件。
